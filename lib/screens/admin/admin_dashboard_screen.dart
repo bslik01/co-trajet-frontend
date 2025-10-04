@@ -30,8 +30,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     if (!_isInit) {
-      Provider.of<AdminProvider>(context, listen: false).fetchChauffeurRequests();
       _isInit = true;
+      // Schedule the fetch for after the build phase
+      Future.microtask(() {
+        if (!mounted) return;
+        Provider.of<AdminProvider>(context, listen: false).fetchChauffeurRequests();
+      });
     }
   }
 

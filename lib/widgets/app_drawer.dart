@@ -52,7 +52,7 @@ class AppDrawer extends StatelessWidget {
       child: Column(
         children: <Widget>[
           AppBar(
-            title: Text(isAuthenticated ? 'Bonjour ${user!.nom}' : 'Menu Co-Trajet'),
+            title: Text(isAuthenticated ? 'Hey ${user.nom}' : 'Menu Co-Trajet'),
             automaticallyImplyLeading: false,
           ),
           Divider(),

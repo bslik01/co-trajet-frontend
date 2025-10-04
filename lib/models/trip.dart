@@ -25,7 +25,7 @@ class Trip {
       id: json['_id'],
       villeDepart: json['villeDepart'],
       villeArrivee: json['villeArrivee'],
-      dateDepart: DateTime.parse(json['dateDepart']),
+      dateDepart: DateTime.parse(json['dateDepart']).toLocal(),
       placesDisponibles: json['placesDisponibles'],
       prix: (json['prix'] as num).toDouble(), // Conversion sécurisée en double
       conducteur: UserTrip.fromJson(json['conducteur']),

@@ -9,6 +9,7 @@ import 'screens/auth/register_screen.dart';
 import 'screens/home_screen.dart';
 import 'providers/trip_provider.dart';
 
+final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();
 void main() {
   runApp(const MyApp());
 }

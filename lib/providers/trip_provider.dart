@@ -6,12 +6,10 @@ import '../services/api_service.dart';
 import 'auth_provider.dart';
 
 class TripProvider extends ChangeNotifier {
-  final AuthProvider _authProvider;
   final ApiService _apiService = ApiService();
+  bool _disposed = false;
 
-  TripProvider(this._authProvider) {
-    fetchTrips();
-  }
+  TripProvider(AuthProvider authProvider); // Keep constructor for DI, but remove unused field
 
   List<Trip> _trips = [];
   bool _isLoading = false;
@@ -24,15 +22,41 @@ class TripProvider extends ChangeNotifier {
   List<MyTrip> _myTrips = [];
   List<MyTrip> get myTrips => _myTrips;
 
+  // Nouvel état pour le détail du trajet
+  Trip? _selectedTrip;
+  bool _isDetailLoading = false;
+  String? _detailErrorMessage;
+
+  Trip? get selectedTrip => _selectedTrip;
+  bool get isDetailLoading => _isDetailLoading;
+  String? get detailErrorMessage => _detailErrorMessage;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   Future<void> fetchTrips() async {
+    if (_disposed) return;
+
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       final List<dynamic> tripData = await _apiService.getTrips();
+      if (_disposed) return;
       _trips = tripData.map((data) => Trip.fromJson(data)).toList();
     } catch (e) {
+      if (_disposed) return;
       _errorMessage = e.toString();
     }
 
@@ -46,8 +70,9 @@ class TripProvider extends ChangeNotifier {
     required String dateDepart,
     required int placesDisponibles,
     required double prix,
-  }) async
-  {
+  }) async {
+    if (_disposed) return false;
+
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -60,10 +85,12 @@ class TripProvider extends ChangeNotifier {
         placesDisponibles: placesDisponibles,
         prix: prix,
       );
+      if (_disposed) return false;
       // Après une création réussie, rafraîchir la liste des trajets
       await fetchTrips();
       return true;
     } catch (e) {
+      if (_disposed) return false;
       _errorMessage = e.toString();
       _isLoading = false;
       notifyListeners();
@@ -72,18 +99,42 @@ class TripProvider extends ChangeNotifier {
   }
 
   Future<void> fetchMyTrips() async {
+    if (_disposed) return;
+
     _isLoading = true;
     notifyListeners();
+
     try {
       final List<dynamic> tripData = await _apiService.getMyTrips();
-      print(tripData);
+      if (_disposed) return;
       _myTrips = tripData.map((data) => MyTrip.fromJson(data)).toList();
-      print(_myTrips);
     } catch (e) {
-      print(e);
+      if (_disposed) return;
       _errorMessage = e.toString();
     }
+
     _isLoading = false;
     notifyListeners();
+  }
+
+  Future<void> fetchTripById(String tripId) async {
+    _isDetailLoading = true;
+    _detailErrorMessage = null;
+    notifyListeners();
+
+    try {
+      final tripData = await _apiService.getTripById(tripId);
+      _selectedTrip = Trip.fromJson(tripData);
+    } catch (e) {
+      _detailErrorMessage = e.toString();
+    }
+
+    _isDetailLoading = false;
+    notifyListeners();
+  }
+
+  // Pour nettoyer l'état quand on quitte la page de détails
+  void clearSelectedTrip() {
+    _selectedTrip = null;
   }
 }

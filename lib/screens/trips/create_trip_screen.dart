@@ -11,19 +11,54 @@ class CreateTripScreen extends StatefulWidget {
 
 class _CreateTripScreenState extends State<CreateTripScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _villeDepartController = TextEditingController();
-  final _villeArriveeController = TextEditingController();
+  final _departController = TextEditingController();
+  final _arriveeController = TextEditingController();
+  final _dateController = TextEditingController();
   final _placesController = TextEditingController();
   final _prixController = TextEditingController();
-  DateTime? _selectedDate;
+  bool _isLoading = false;
 
   @override
   void dispose() {
-    _villeDepartController.dispose();
-    _villeArriveeController.dispose();
+    _departController.dispose();
+    _arriveeController.dispose();
+    _dateController.dispose();
     _placesController.dispose();
     _prixController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitForm() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    final tripProvider = Provider.of<TripProvider>(context, listen: false);
+    final success = await tripProvider.createTrip(
+      villeDepart: _departController.text,
+      villeArrivee: _arriveeController.text,
+      dateDepart: _dateController.text,
+      placesDisponibles: int.parse(_placesController.text),
+      prix: double.parse(_prixController.text),
+    );
+
+    if (!mounted) return;
+
+    setState(() => _isLoading = false);
+
+    if (success) {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Trajet créé avec succès!'))
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tripProvider.errorMessage ?? 'Une erreur est survenue'),
+          backgroundColor: Colors.red,
+        )
+      );
+    }
   }
 
   Future<void> _presentDatePicker() async {
@@ -43,45 +78,14 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
     if (pickedTime == null) return;
 
     setState(() {
-      _selectedDate = DateTime(
+      _dateController.text = DateFormat('dd/MM/yyyy HH:mm').format(DateTime(
         pickedDate.year,
         pickedDate.month,
         pickedDate.day,
         pickedTime.hour,
         pickedTime.minute,
-      );
+      ));
     });
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate() || _selectedDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Veuillez remplir tous les champs et sélectionner une date.')),
-      );
-      return;
-    }
-
-    final tripProvider = Provider.of<TripProvider>(context, listen: false);
-    final success = await tripProvider.createTrip(
-      villeDepart: _villeDepartController.text,
-      villeArrivee: _villeArriveeController.text,
-      dateDepart: _selectedDate!.toIso8601String(),
-      placesDisponibles: int.parse(_placesController.text),
-      prix: double.parse(_prixController.text),
-    );
-
-    if (mounted) {
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Trajet publié avec succès !'), backgroundColor: Colors.green),
-        );
-        Navigator.of(context).pop(); // Retour à l'écran d'accueil
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tripProvider.errorMessage ?? 'Erreur de publication'), backgroundColor: Colors.red),
-        );
-      }
-    }
   }
 
   @override
@@ -96,12 +100,12 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
             child: Column(
               children: [
                 TextFormField(
-                  controller: _villeDepartController,
+                  controller: _departController,
                   decoration: InputDecoration(labelText: 'Ville de départ'),
                   validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
                 TextFormField(
-                  controller: _villeArriveeController,
+                  controller: _arriveeController,
                   decoration: InputDecoration(labelText: 'Ville d\'arrivée'),
                   validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
@@ -118,31 +122,21 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
                   validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
                 SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _selectedDate == null
-                            ? 'Aucune date sélectionnée'
-                            : 'Date : ${DateFormat('dd/MM/yyyy HH:mm').format(_selectedDate!)}',
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _presentDatePicker,
-                      child: Text('Choisir la date'),
-                    ),
-                  ],
+                TextFormField(
+                  controller: _dateController,
+                  decoration: InputDecoration(labelText: 'Date et heure de départ'),
+                  readOnly: true,
+                  onTap: _presentDatePicker,
+                  validator: (v) => v!.isEmpty ? 'Champ requis' : null,
                 ),
                 SizedBox(height: 30),
-                Consumer<TripProvider>(
-                  builder: (ctx, tripProvider, _) => tripProvider.isLoading
-                      ? CircularProgressIndicator()
-                      : ElevatedButton(
-                          onPressed: _submit,
-                          child: Text('Publier le trajet'),
-                          style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 50, vertical: 15)),
-                        ),
-                ),
+                _isLoading
+                    ? CircularProgressIndicator()
+                    : ElevatedButton(
+                        onPressed: _submitForm,
+                        child: Text('Publier le trajet'),
+                        style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 50, vertical: 15)),
+                      ),
               ],
             ),
           ),

@@ -10,16 +10,17 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late Future<void> _myTripsFuture = Future.value();
+  bool _isInit = false;
 
   @override
-  void initState() {
-    super.initState();
-    if (Provider.of<AuthProvider>(context, listen: false).user?.role == 'chauffeur') {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        setState(() {
-          _myTripsFuture = Provider.of<TripProvider>(context, listen: false).fetchMyTrips();
-        });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isInit) {
+      _isInit = true;
+      // Schedule the fetch for after the build phase
+      Future.microtask(() {
+        if (!mounted) return;
+        Provider.of<TripProvider>(context, listen: false).fetchMyTrips();
       });
     }
   }
@@ -47,7 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Divider(height: 40),
               if (user.role == 'chauffeur' && user.isChauffeurVerified)
-                _buildMyTripsSection(context)
+                _buildMyTripsSection()
               else if (user.role == 'passager' && user.chauffeurRequestStatus != 'none')
                 _buildDriverStatusSection(context),
             ],
@@ -57,31 +58,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMyTripsSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Mes Trajets Publiés', style: Theme.of(context).textTheme.titleLarge),
-        SizedBox(height: 10),
-        FutureBuilder(
-          future: _myTripsFuture,
-          builder: (ctx, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(child: CircularProgressIndicator());
-            }
-            return Consumer<TripProvider>(
-              builder: (ctx, tripData, child) => tripData.myTrips.isEmpty
-                  ? Text('Vous n\'avez publié aucun trajet.')
-                  : ListView.builder(
-                shrinkWrap: true,
-                physics: NeverScrollableScrollPhysics(),
-                itemCount: tripData.myTrips.length,
-                itemBuilder: (ctx, i) => MyTripCard(trip: tripData.myTrips[i]),
-              ),
-            );
-          },
-        ),
-      ],
+  Widget _buildMyTripsSection() {
+    return Consumer<TripProvider>(
+      builder: (ctx, tripProvider, _) {
+        if (tripProvider.isLoading) {
+          return Center(child: CircularProgressIndicator());
+        }
+
+        if (tripProvider.myTrips.isEmpty) {
+          return Center(child: Text('Vous n\'avez pas encore de trajets.'));
+        }
+
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: NeverScrollableScrollPhysics(),
+          itemCount: tripProvider.myTrips.length,
+          itemBuilder: (ctx, i) => MyTripCard(trip: tripProvider.myTrips[i]),
+        );
+      },
     );
   }
 

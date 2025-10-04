@@ -107,7 +107,7 @@ class ApiService {
         queryParameters: {
           if (villeDepart != null) 'villeDepart': villeDepart,
           if (villeArrivee != null) 'villeArrivee': villeArrivee,
-          if (dateDepart != null) 'dateDepart': dateDepart,
+          if (dateDepart != null) 'dateDepart': convertToIsoForJs(dateDepart),
         },
       );
       return response.data['trips'];
@@ -129,12 +129,13 @@ class ApiService {
       final response = await _dio.post('/api/trips', data: {
         'villeDepart': villeDepart,
         'villeArrivee': villeArrivee,
-        'dateDepart': dateDepart,
+        'dateDepart': convertToIsoForJs(dateDepart),
         'placesDisponibles': placesDisponibles,
         'prix': prix,
       });
       print(response.data);
     } on DioException catch (e) {
+      print(e.response);
       throw Exception('Échec de la création du trajet: ${e.response?.data['message'] ?? e.message}');
     }
   }
@@ -182,6 +183,47 @@ class ApiService {
       return response.data['trips'];
     } on DioException catch (e) {
       throw Exception('Échec de la demande: ${e.response?.data['message'] ?? e.message}');
+    }
+  }
+
+  Future<Map<String, dynamic>> getTripById(String tripId) async {
+    try {
+      final response = await _dio.get('/api/trips/$tripId');
+      print(response.data['trip']);
+      return response.data['trip']; // L'API renvoie { message, trip }
+    } on DioException catch (e) {
+      print(e.response);
+      throw Exception('Échec de la récupération des détails du trajet: ${e.response?.data['message'] ?? e.message}');
+    }
+  }
+
+  String convertToIsoForJs(String input) {
+    try {
+      // Expected input format: "DD/MM/YYYY HH:mm"
+      final parts = input.split(" ");
+      if (parts.length != 2) throw FormatException("Invalid format");
+
+      final dateParts = parts[0].split("/");
+      final timeParts = parts[1].split(":");
+
+      if (dateParts.length != 3 || timeParts.length != 2) {
+        throw FormatException("Invalid date or time format");
+      }
+
+      final day = int.parse(dateParts[0]);
+      final month = int.parse(dateParts[1]);
+      final year = int.parse(dateParts[2]);
+
+      final hour = int.parse(timeParts[0]);
+      final minute = int.parse(timeParts[1]);
+
+      // Create UTC DateTime (or local if needed)
+      final dateTime = DateTime.utc(year, month, day, hour, minute);
+
+      // Return ISO 8601 string (JS compatible)
+      return dateTime.toIso8601String(); // e.g. "2025-10-07T07:20:00.000Z"
+    } catch (e) {
+      throw FormatException("Failed to parse date string: $e");
     }
   }
 }
