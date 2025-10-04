@@ -14,7 +14,7 @@ class AppDrawer extends StatelessWidget {
     final isAuthenticated = authProvider.isAuthenticated && user!= null;
 
     Widget _buildDriverStatusTile() {
-      if (user == null || user.role == 'chauffeur') {
+      if (user == null || user.role == 'chauffeur' || user.role == 'admin') {
         return SizedBox.shrink(); // Ne rien afficher si on est déjà chauffeur ou pas connecté
       }
 
@@ -59,7 +59,7 @@ class AppDrawer extends StatelessWidget {
           ListTile(
             leading: Icon(Icons.home),
             title: Text('Accueil'),
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => Navigator.of(context).pushReplacementNamed('/home'),
           ),
           if (isAuthenticated)
             ListTile(
@@ -70,7 +70,7 @@ class AppDrawer extends StatelessWidget {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen()));
               },
             ),
-          if (isAuthenticated) Divider(),
+          if (authProvider.user?.role == 'passager') Divider(),
           _buildDriverStatusTile(),
           if (isAuthenticated && user.role == '')
             ListTile(

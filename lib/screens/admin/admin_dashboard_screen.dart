@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/admin_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/app_drawer.dart';
+import '../home_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   @override
@@ -11,12 +12,27 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  bool _isInit = false;
+
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
+    if (!authProvider.isAuthenticated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (ctx) => HomeScreen()),
+          (route) => false,
+        );
+      });
+      return;
+    }
+
+    if (!_isInit) {
       Provider.of<AdminProvider>(context, listen: false).fetchChauffeurRequests();
-    });
+      _isInit = true;
+    }
   }
 
   void _showRejectDialog(String userId) {

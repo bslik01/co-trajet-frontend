@@ -28,7 +28,7 @@ class _BecomeDriverScreenState extends State<BecomeDriverScreen> {
           content: Text('Demande envoyée avec succès !'),
           backgroundColor: Colors.green,
         ));
-        Navigator.of(context).pop();
+        Navigator.of(context).pushReplacementNamed('/home');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(authProvider.errorMessage ?? 'Erreur lors de l\'envoi'),

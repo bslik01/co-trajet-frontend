@@ -15,11 +15,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        _myTripsFuture = Provider.of<TripProvider>(context, listen: false).fetchMyTrips();
+    if (Provider.of<AuthProvider>(context, listen: false).user?.role == 'chauffeur') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() {
+          _myTripsFuture = Provider.of<TripProvider>(context, listen: false).fetchMyTrips();
+        });
       });
-    });
+    }
   }
 
   @override

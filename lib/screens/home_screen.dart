@@ -17,9 +17,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     // Charge les trajets au démarrage de l'écran
-    //WidgetsBinding.instance.addPostFrameCallback((_) {
-    //  Provider.of<TripProvider>(context, listen: false).fetchTrips();
-    //});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<TripProvider>(context, listen: false).fetchTrips();
+    });
   }
 
   @override
@@ -27,7 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Ici, on utilise Consumer pour reconstruire uniquement les parties qui dépendent de l'état de connexion
     return Consumer<AuthProvider>(
         builder: (ctx, authProvider, _) {
-          final isAuthenticated = authProvider.isAuthenticated;
+          final isAuthenticated = authProvider.isAuthenticated && authProvider.user != null;
           final isChauffeur = isAuthenticated &&
               authProvider.user?.role == 'chauffeur' &&
               authProvider.user!.isChauffeurVerified;
@@ -37,10 +37,10 @@ class _HomeScreenState extends State<HomeScreen> {
             appBar: AppBar(
               title: Text('Trajets Disponibles'),
               actions: [
-                if (!isAuthenticated)
+                if (!authProvider.isAuthenticated)
                   TextButton(
                     onPressed: () => Navigator.of(context).pushNamed('/login'),
-                    child: Text('Connexion', style: TextStyle(color: Colors.white)),
+                    child: Text('[ Se connecter ]', style: TextStyle(color: Colors.black,decoration: TextDecoration.underline)),
                   )
                 else
                   IconButton(
