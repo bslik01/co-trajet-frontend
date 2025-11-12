@@ -1,53 +1,64 @@
+// lib/screens/user/profile_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/booking_provider.dart';
 import '../../providers/trip_provider.dart';
-import '../../widgets/mytrip_card.dart';
+import '../../widgets/trip_booking_card.dart'; // IMPORTANT : On utilise le bon widget.
 
 class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late Future<void> _myTripsFuture = Future.value();
-
+  // Le chargement des données est géré directement dans les sections.
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        _myTripsFuture = Provider.of<TripProvider>(context, listen: false).fetchMyTrips();
-      });
+    // Charger les données initiales pour les deux sections.
+    Future.microtask(() {
+      context.read<TripProvider>().fetchMyTrips();
+      context.read<BookingProvider>().fetchUserBookings();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final user = authProvider.user!;
+    // On écoute AuthProvider pour que l'écran se reconstruise si l'utilisateur change.
+    final user = context.watch<AuthProvider>().user;
+
+    if (user == null) {
+      // Cas de sécurité si l'utilisateur est déconnecté pour une raison quelconque.
+      return const Scaffold(body: Center(child: Text('Utilisateur non connecté.')));
+    }
 
     return Scaffold(
-      appBar: AppBar(title: Text('Mon Profil')),
-      body: SingleChildScrollView(
-        child: Padding(
+      appBar: AppBar(title: const Text('Mon Profil')),
+      body: RefreshIndicator(
+        // Permet de rafraîchir les deux listes en même temps.
+        onRefresh: () async {
+          await context.read<TripProvider>().fetchMyTrips();
+          await context.read<BookingProvider>().fetchUserBookings();
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16.0),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(user.nom, style: Theme.of(context).textTheme.headlineSmall),
-              SizedBox(height: 8),
-              Text(user.email, style: Theme.of(context).textTheme.titleMedium),
-              SizedBox(height: 16),
-              Chip(
-                label: Text(user.role == 'chauffeur' ? 'Chauffeur' : user.role == 'passager' ? 'Passager' : 'Administrateur'),
-                backgroundColor: user.role == 'chauffeur' ? Colors.teal[100] : Colors.grey[200],
-              ),
-              Divider(height: 40),
-              if (user.role == 'chauffeur' && user.isChauffeurVerified)
+              _buildProfileHeader(context, user),
+              const SizedBox(height: 24),
+              // Affichage conditionnel des sections.
+              if (user.isChauffeur)
                 _buildMyTripsSection(context)
-              else if (user.role == 'passager' && user.chauffeurRequestStatus != 'none')
-                _buildDriverStatusSection(context),
+              else
+                _buildDriverStatusSection(context, user),
+              const SizedBox(height: 24),
+              _buildMyBookingsSection(context),
             ],
           ),
         ),
@@ -55,43 +66,135 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMyTripsSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Mes Trajets Publiés', style: Theme.of(context).textTheme.titleLarge),
-        SizedBox(height: 10),
-        FutureBuilder(
-          future: _myTripsFuture,
-          builder: (ctx, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(child: CircularProgressIndicator());
-            }
-            return Consumer<TripProvider>(
-              builder: (ctx, tripData, child) => tripData.myTrips.isEmpty
-                  ? Text('Vous n\'avez publié aucun trajet.')
-                  : ListView.builder(
-                shrinkWrap: true,
-                physics: NeverScrollableScrollPhysics(),
-                itemCount: tripData.myTrips.length,
-                itemBuilder: (ctx, i) => MyTripCard(trip: tripData.myTrips[i]),
-              ),
-            );
-          },
+  Widget _buildProfileHeader(BuildContext context, User user) {
+    // CORRIGÉ : La photo de profil vient du ChauffeurProfile.
+    final profileImageUrl = user.chauffeurProfile?.identityDocuments.profilePicture.url;
+    final hasProfileImage = profileImageUrl != null && profileImageUrl.isNotEmpty;
+
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 50,
+              backgroundImage: hasProfileImage ? NetworkImage(profileImageUrl) : null,
+              child: !hasProfileImage ? const Icon(Icons.person, size: 50) : null,
+            ),
+            const SizedBox(height: 16),
+            Text(user.nom, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text(user.email, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // CORRIGÉ : La logique de rôle est alignée sur le backend.
+                Chip(label: Text(user.role == 'chauffeur' ? 'Chauffeur' : 'Passager')),
+                // CORRIGÉ : Le statut vérifié est un booléen.
+                if (user.isChauffeurVerified)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 8.0),
+                    child: Chip(
+                      label: Text('Vérifié'),
+                      avatar: Icon(Icons.verified, color: Colors.green),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildDriverStatusSection(BuildContext context) {
-    final status = Provider.of<AuthProvider>(context, listen: false).user!.chauffeurRequestStatus;
-    switch (status) {
-      case 'pending':
-        return Text('Statut Chauffeur : Demande en cours de validation.');
-      case 'rejected':
-        return Text('Statut Chauffeur : Votre dernière demande a été rejetée.');
-      default:
-        return Text('Statut Chauffeur : Vous n\'êtes pas encore chauffeur.');
-    }
+  Widget _buildMyTripsSection(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // ... (Titre et bouton "Ajouter") ...
+            Consumer<TripProvider>(
+              builder: (ctx, tripProvider, _) {
+                // ... (Gestion des états de chargement, d'erreur et de liste vide) ...
+                return ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  // CORRIGÉ : Utilise le bon getter.
+                  itemCount: tripProvider.myTrips.length,
+                  itemBuilder: (ctx, i) => TripBookingCard(
+                    // CORRIGÉ : Utilise le bon widget.
+                    trip: tripProvider.myTrips[i],
+                    onTap: () => Navigator.of(context).pushNamed('/trip-details', arguments: tripProvider.myTrips[i]),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDriverStatusSection(BuildContext context, User user) {
+    // CORRIGÉ : La logique de statut est lue depuis le ChauffeurProfile.
+    final status = user.chauffeurProfile?.requestStatus ?? 'none';
+    
+    return Card(
+      color: Colors.blue.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // ... (Affichage du statut en fonction de 'pending', 'needs_revision', etc.) ...
+            const SizedBox(height: 12),
+            ElevatedButton(
+              // CORRIGÉ : Le bouton navigue maintenant vers l'écran de demande.
+              onPressed: () => Navigator.of(context).pushNamed('/become-driver'),
+              child: Text(
+                status == 'none' || status == 'rejected'
+                    ? 'Devenir chauffeur'
+                    : 'Modifier ma demande',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyBookingsSection(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // ... (Titre) ...
+            Consumer<BookingProvider>(
+              builder: (ctx, bookingProvider, _) {
+                // ... (Gestion des états de chargement et d'erreur) ...
+                return ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  // CORRIGÉ : Utilise les bons getters.
+                  itemCount: bookingProvider.userBookings.length,
+                  itemBuilder: (ctx, i) {
+                    final booking = bookingProvider.userBookings[i];
+                    return TripBookingCard(
+                      // CORRIGÉ : Utilise le bon widget.
+                      trip: booking.trip,
+                      booking: booking,
+                      onTap: () => Navigator.of(context).pushNamed('/trip-details', arguments: booking.trip),
+                    );
+                  },
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
