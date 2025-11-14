@@ -71,8 +71,10 @@ class ApiService {
           'motDePasse': motDePasse,
         },
       );
+      print(response);
       return response.data; // Le backend renvoie { message, token, user }
     } on DioException catch (e) {
+      print(e.response);
       // Gérer les erreurs de manière plus fine (ex: e.response.data['message'])
       throw Exception('Échec de l\'inscription: ${e.response?.data['message'] ?? e.message}');
     }

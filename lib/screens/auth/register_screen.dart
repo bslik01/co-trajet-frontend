@@ -28,6 +28,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
       motDePasse: _passwordController.text,
     );
 
+
+    if (mounted) {
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Incription réussie'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.of(context).pop();
+      }
+
+      if (!success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authProvider.errorMessage ?? 'Une erreur est survenue.'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+
     // Si l'inscription échoue, on affiche un message d'erreur.
     // Si elle réussit, l'AuthWrapper dans main.dart nous redirigera automatiquement vers HomeScreen.
     if (!success && mounted) {
@@ -98,10 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 builder: (ctx, auth, _) => auth.isLoading
                     ? CircularProgressIndicator()
                     : ElevatedButton(
-                  onPressed: () {
-                    _submit;
-                    Navigator.of(context).pop();
-                  },
+                  onPressed: _submit,
                   child: Text('S\'inscrire'),
                 ),
               ),

@@ -41,7 +41,7 @@ class TripCard extends StatelessWidget {
             onTap: () {
               final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-              if (authProvider.isAuthenticated) {
+              if (authProvider.isAuthenticated && authProvider.user != null) {
                 // Si connecté, naviguer vers les détails
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => TripDetailScreen(tripId: trip.id)),

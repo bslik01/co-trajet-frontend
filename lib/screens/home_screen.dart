@@ -13,42 +13,29 @@ class HomeScreen extends StatefulWidget {
   _HomeScreenState createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with RouteAware {
-  bool _isInit = false;
+class _HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMixin {
+  Future<void>? _refreshFuture;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    routeObserver.subscribe(this, ModalRoute.of(context)!);
-    if (!_isInit) {
-      _isInit = true;
-      _loadData();
-    }
+    _refreshFuture ??= _refresh();
   }
 
-  @override
-  void dispose() {
-    routeObserver.unsubscribe(this);
-    super.dispose();
-  }
-
-  @override
-  void didPopNext() {
-    _loadData(); // Refresh when returning to this screen
-  }
-
-  void _loadData() {
+  Future<void> _refresh() async {
     if (!mounted) return;
-    Future.microtask(() {
-      if (!mounted) return;
-      final tripProvider = Provider.of<TripProvider>(context, listen: false);
-      tripProvider.fetchTrips();
-    });
+    await Provider.of<TripProvider>(context, listen: false).fetchTrips();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AuthProvider>(
+    super.build(context);
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: Consumer<AuthProvider>(
         builder: (ctx, authProvider, _) {
           final isAuthenticated = authProvider.isAuthenticated && authProvider.user != null;
           final isChauffeur = isAuthenticated &&
@@ -74,42 +61,56 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   )
               ],
             ),
-            body: Consumer<TripProvider>(
-              builder: (ctx, tripProvider, _) {
-                if (tripProvider.isLoading) {
-                  print("loading");
-                  return Center(child: CircularProgressIndicator());
-                }
-                if (tripProvider.errorMessage != null) {
-                  print("error");
-                  return Center(child: Text(tripProvider.errorMessage!));
-                }
-                if (tripProvider.trips.isEmpty) {
-                  print("empty");
-                  return Center(
-                      child: Text('Aucun trajet disponible pour le moment.'));
-                }
-                return ListView.builder(
-                  itemCount: tripProvider.trips.length,
-                  itemBuilder: (ctx, index) =>
-                      TripCard(trip: tripProvider.trips[index]),
+            body: FutureBuilder(
+              future: _refreshFuture ?? _refresh(),
+              builder: (context, snapshot) {
+                return Consumer<TripProvider>(
+                  builder: (ctx, tripProvider, _) {
+                    if (snapshot.connectionState == ConnectionState.waiting || tripProvider.isLoading) {
+                      return Center(child: CircularProgressIndicator());
+                    }
+
+                    if (tripProvider.errorMessage != null) {
+                      return Center(child: Text(tripProvider.errorMessage!));
+                    }
+
+                    if (tripProvider.trips.isEmpty) {
+                      return Center(
+                        child: SingleChildScrollView(
+                          physics: AlwaysScrollableScrollPhysics(),
+                          child: Center(child: Text('Aucun trajet disponible pour le moment.')),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      physics: AlwaysScrollableScrollPhysics(),
+                      itemCount: tripProvider.trips.length,
+                      itemBuilder: (ctx, index) => TripCard(trip: tripProvider.trips[index]),
+                    );
+                  },
                 );
               },
             ),
             floatingActionButton: isChauffeur
                 ? FloatingActionButton(
-              onPressed: () {
-                // Naviguer vers l'écran de création de trajet
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (ctx) => CreateTripScreen()),
-                );
-              },
-              child: Icon(Icons.add),
-              tooltip: 'Publier un trajet',
-            )
-                : null, // Pas de bouton si l'utilisateur n'est pas un chauffeur vérifié
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(builder: (ctx) => CreateTripScreen()),
+                      );
+                      if (mounted) {
+                        setState(() {
+                          _refreshFuture = _refresh();
+                        });
+                      }
+                    },
+                    child: Icon(Icons.add),
+                    tooltip: 'Publier un trajet',
+                  )
+                : null,
           );
-        }
+        },
+      ),
     );
   }
 }
